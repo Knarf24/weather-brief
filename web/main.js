@@ -189,6 +189,8 @@ function render(b, place) {
   $("wa").href = "https://wa.me/?text=" + encodeURIComponent(b.text + "\n" + pageUrl);
   $("tg").href = `https://t.me/share/url?url=${encodeURIComponent(pageUrl)}&text=${encodeURIComponent(b.text)}`;
   $("nativeShare").hidden = !navigator.share;
+  // lets the page draw its own pictures of the day (sky, dial, chart) from the same brief
+  document.dispatchEvent(new CustomEvent("brief:render", { detail: { brief: b, place } }));
 }
 
 // ---------- wiring ----------
