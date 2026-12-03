@@ -5,78 +5,80 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Daily Weather &amp; Air Brief</title>
   <meta name="description" content="Pick your city and get a short morning brief: do you need an umbrella, when it will rain, what to wear, how clean the air is and the best time to be outside. Written in Python, running in your browser.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
+  <meta name="theme-color" content="#2f7fc1">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <header>
-    <h1>🌦️ Daily Weather &amp; Air Brief</h1>
-    <p class="lead">Weather apps show a wall of numbers. This gives you <b>the few things you need before you leave home</b>:
-      do you need an umbrella and when will it rain, what to wear, <b>how clean the air is</b> and the best time to walk,
-      run or let the kids play outside. Get it on the page, or <b>every morning on Telegram or WhatsApp</b>.</p>
-    <p class="py">🐍 The brief is written by Python running right here in your browser with Pyodide,
-      using free forecasts from Open-Meteo.</p>
+<body class="look-a" data-sky="clear">
+  <div class="skybg" aria-hidden="true">
+    <div class="sun"></div>
+    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+    <div class="rainfx"></div>
+    <svg class="hills" viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 70 C 180 30 320 40 480 70 S 800 110 980 60 S 1300 30 1440 60 V120 H0Z"/></svg>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="34" height="34"><span>Weather &amp; Air Brief</span></a>
+    <form id="searchForm" class="search" autocomplete="off">
+      <div class="combo">
+        <input id="city" type="text" placeholder="Search a city or town" aria-label="City">
+        <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+      </div>
+      <button id="go" type="submit">Go</button>
+      <button id="locate" type="button" class="ghost" title="Use where you are now">📍<span> My location</span></button>
+    </form>
   </header>
+  <nav id="chips" class="chips" aria-label="Recent cities"></nav>
 
   <div id="loading" class="loading slim" role="status">
     <div class="spinner"></div>
-    <div>
-      <b id="loadText">Starting Python in the background…</b>
-      <div class="small">The first visit downloads Python once (about 12 MB). After that it is saved on this device.</div>
-    </div>
+    <div><b id="loadText">Starting Python in the background…</b>
+      <div class="small">The first visit downloads Python once (about 12 MB). After that it is saved on this device.</div></div>
   </div>
 
-  <section class="card pick">
-    <form id="searchForm" class="search" autocomplete="off">
-      <div class="combo">
-        <input id="city" type="text" placeholder="Type your city or town…" aria-label="City">
-        <ul id="suggest" class="suggest" role="listbox" hidden></ul>
-      </div>
-      <button id="go" type="submit">Get my brief</button>
-      <button id="locate" type="button" class="ghost" title="Use where you are now">📍 My location</button>
-    </form>
-    <div id="chips" class="chips"></div>
-  </section>
-
   <main id="app" class="app" hidden>
-    <section class="card briefcard" aria-live="polite">
-      <div class="brief-top">
-        <div>
-          <div id="place" class="place"></div>
-          <div id="date" class="small"></div>
-        </div>
+    <section class="hero briefcard" aria-live="polite">
+      <div class="where">
+        <div id="place" class="place"></div>
+        <div id="date" class="date"></div>
+      </div>
+      <div class="hero-main">
         <div id="bigIcon" class="bigicon"></div>
+        <div>
+          <div id="nowTemp" class="nowtemp"></div>
+          <div id="headline" class="headline"></div>
+        </div>
       </div>
-      <div id="headline" class="headline"></div>
       <div class="tiles">
-        <div class="tile"><span class="k">Rain chance</span><b id="tRain"></b></div>
-        <div class="tile"><span class="k">Temperature</span><b id="tTemp"></b></div>
-        <div class="tile" id="aqiTile"><span class="k">Air quality</span><b id="tAir"></b></div>
-      </div>
-      <ul id="lines" class="lines"></ul>
-      <div class="share">
-        <button id="copy" type="button">📋 Copy</button>
-        <a id="wa" class="btn wa" target="_blank" rel="noopener">WhatsApp</a>
-        <a id="tg" class="btn tg" target="_blank" rel="noopener">Telegram</a>
-        <button id="nativeShare" type="button" hidden>Share…</button>
-        <button id="refresh" type="button" class="ghost">↻ Refresh</button>
+        <div class="tile rain"><span class="k">Rain chance</span><b id="tRain"></b></div>
+        <div class="tile temp"><span class="k">Low – high</span><b id="tTemp"></b></div>
+        <div class="tile air" id="aqiTile"><span class="k">Air quality</span><b id="tAir"></b></div>
       </div>
     </section>
 
-    <section class="card hourly">
-      <h3>Hour by hour today</h3>
-      <div class="legend small">
-        <span><i class="sw rain"></i> rain chance</span>
-        <span><i class="sw dot" style="background:#2ea043"></i> air quality (AQI)</span>
-      </div>
-      <div id="hours" class="hours"></div>
-      <p class="small">AQI is worked out in Python from the forecast levels of fine dust (PM2.5), dust (PM10), ozone and NO₂,
-        using the US EPA scale: 0–50 good, 51–100 moderate, 101–150 unhealthy for sensitive groups, above 150 unhealthy.</p>
-    </section>
+    <div class="below">
+      <section class="card notes">
+        <h2>Today in a few lines</h2>
+        <ul id="lines" class="lines"></ul>
+        <div class="share">
+          <button id="copy" type="button">📋 Copy</button>
+          <a id="wa" class="btn wa" target="_blank" rel="noopener">WhatsApp</a>
+          <a id="tg" class="btn tg" target="_blank" rel="noopener">Telegram</a>
+          <button id="nativeShare" type="button" hidden>Share…</button>
+          <button id="refresh" type="button" class="ghost">↻ Refresh</button>
+        </div>
+      </section>
+      <section class="card hourly">
+        <h2>Across the day</h2>
+        <div class="hourwrap">
+        <div id="hours" class="hours"></div></div>
+        <div class="legend small"><span><i class="sw t"></i> temperature</span><span><i class="sw rain"></i> rain chance</span><span><i class="sw dot"></i> air (AQI)</span></div>
+      </section>
+    </div>
   </main>
 
   <div id="error" class="card errorbox" hidden></div>
-
+  <div class="info">
   <section class="card wide">
     <h3>📲 Get it every morning</h3>
     <p>The same Python code runs on GitHub every morning and sends a short 3-line brief to your phone in the morning, afternoon and evening (or the hours you choose, in your city's time). It's free.
@@ -136,8 +138,11 @@
     <p class="small">Source code: <a href="https://github.com/Knarf24/weather-brief">github.com/Knarf24/weather-brief</a></p>
   </section>
 
+
+  </div>
   <script src="pyodide/pyodide.js"></script>
   <script src="pyfast.js"></script>
   <script type="module" src="main.js"></script>
+  <script src="sky.js"></script>
 </body>
 </html>
