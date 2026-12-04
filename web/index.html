@@ -5,27 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Daily Weather &amp; Air Brief</title>
   <meta name="description" content="Pick your city and get a short morning brief: do you need an umbrella, when it will rain, what to wear, how clean the air is and the best time to be outside. Written in Python, running in your browser.">
-  <meta name="theme-color" content="#2f7fc1">
+  <meta name="theme-color" content="#07121c">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="look-a" data-sky="clear">
-  <div class="skybg" aria-hidden="true">
-    <div class="sun"></div>
-    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
-    <div class="rainfx"></div>
-    <svg class="hills" viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 70 C 180 30 320 40 480 70 S 800 110 980 60 S 1300 30 1440 60 V120 H0Z"/></svg>
-  </div>
-
+<body class="look-c">
   <header class="topbar">
-    <a class="brand" href="./"><img src="icon.svg" alt="" width="34" height="34"><span>Weather &amp; Air Brief</span></a>
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="30" height="30"><span>Weather &amp; Air Brief</span></a>
     <form id="searchForm" class="search" autocomplete="off">
       <div class="combo">
-        <input id="city" type="text" placeholder="Search a city or town" aria-label="City">
+        <input id="city" type="text" placeholder="Scan a city or town…" aria-label="City">
         <ul id="suggest" class="suggest" role="listbox" hidden></ul>
       </div>
-      <button id="go" type="submit">Go</button>
-      <button id="locate" type="button" class="ghost" title="Use where you are now">📍<span> My location</span></button>
+      <button id="go" type="submit">Scan</button>
+      <button id="locate" type="button" class="ghost" title="Use where you are now">📍</button>
     </form>
   </header>
   <nav id="chips" class="chips" aria-label="Recent cities"></nav>
@@ -37,47 +30,33 @@
   </div>
 
   <main id="app" class="app" hidden>
-    <section class="hero briefcard" aria-live="polite">
-      <div class="where">
-        <div id="place" class="place"></div>
-        <div id="date" class="date"></div>
-      </div>
-      <div class="hero-main">
-        <div id="bigIcon" class="bigicon"></div>
-        <div>
-          <div id="nowTemp" class="nowtemp"></div>
-          <div id="headline" class="headline"></div>
-        </div>
-      </div>
+    <section class="scope">
+      <svg id="dial" class="dial" viewBox="0 0 440 440" role="img" aria-label="24-hour clock of rain chance and air quality"></svg>
+      <div class="legend small"><span><i class="sw rain"></i>rain chance by hour</span><span><i class="sw air"></i>air quality ring</span></div>
+    </section>
+    <section class="readout briefcard" aria-live="polite">
+      <div class="where"><div id="place" class="place"></div><div id="date" class="date"></div></div>
+      <div class="hl"><span id="bigIcon" class="bigicon"></span><div id="headline" class="headline"></div></div>
       <div class="tiles">
-        <div class="tile rain"><span class="k">Rain chance</span><b id="tRain"></b></div>
-        <div class="tile temp"><span class="k">Low – high</span><b id="tTemp"></b></div>
-        <div class="tile air" id="aqiTile"><span class="k">Air quality</span><b id="tAir"></b></div>
+        <div class="tile"><span class="k">Rain chance</span><b id="tRain"></b></div>
+        <div class="tile"><span class="k">Low – high</span><b id="tTemp"></b></div>
+        <div class="tile" id="aqiTile"><span class="k">Air quality</span><b id="tAir"></b></div>
+      </div>
+      <ul id="lines" class="lines"></ul>
+      <div class="share">
+        <button id="copy" type="button">📋 Copy</button>
+        <a id="wa" class="btn" target="_blank" rel="noopener">WhatsApp</a>
+        <a id="tg" class="btn" target="_blank" rel="noopener">Telegram</a>
+        <button id="nativeShare" type="button" hidden>Share…</button>
+        <button id="refresh" type="button" class="ghost">↻ Refresh</button>
       </div>
     </section>
-
-    <div class="below">
-      <section class="card notes">
-        <h2>Today in a few lines</h2>
-        <ul id="lines" class="lines"></ul>
-        <div class="share">
-          <button id="copy" type="button">📋 Copy</button>
-          <a id="wa" class="btn wa" target="_blank" rel="noopener">WhatsApp</a>
-          <a id="tg" class="btn tg" target="_blank" rel="noopener">Telegram</a>
-          <button id="nativeShare" type="button" hidden>Share…</button>
-          <button id="refresh" type="button" class="ghost">↻ Refresh</button>
-        </div>
-      </section>
-      <section class="card hourly">
-        <h2>Across the day</h2>
-        <div class="hourwrap">
-        <div id="hours" class="hours"></div></div>
-        <div class="legend small"><span><i class="sw t"></i> temperature</span><span><i class="sw rain"></i> rain chance</span><span><i class="sw dot"></i> air (AQI)</span></div>
-      </section>
-    </div>
+    <section class="strip hourly">
+      <h2>Hour by hour</h2>
+      <div id="hours" class="hours"></div>
+    </section>
   </main>
-
-  <div id="error" class="card errorbox" hidden></div>
+  <div id="error" class="errorbox" hidden></div>
   <div class="info">
   <section class="card wide">
     <h3>📲 Get it every morning</h3>
@@ -143,6 +122,6 @@
   <script src="pyodide/pyodide.js"></script>
   <script src="pyfast.js"></script>
   <script type="module" src="main.js"></script>
-  <script src="sky.js"></script>
+  <script src="radar.js"></script>
 </body>
 </html>

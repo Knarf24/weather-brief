@@ -5,11 +5,11 @@
 const APP = "weather-brief";
 const PYODIDE_VERSION = "dev"; // build_site.sh writes the real version here (from pyodide/package.json)
 const SHARED = "pyodide-" + PYODIDE_VERSION;
-const OWN = APP + "-files-v2";
+const OWN = APP + "-files-v3";
 const SLOW_MS = 4000;
 const OLD = []; // caches from the earlier version of this file
 
-const PRECACHE = ["./", "style.css", "main.js", "sky.js", "pyfast.js", "icon.svg", "fonts/sora-latin-700-normal.woff2", "fonts/schibsted-grotesk-latin-400-normal.woff2"]; // saved when the worker installs, so the app also opens offline
+const PRECACHE = ["./", "style.css", "main.js", "radar.js", "pyfast.js", "icon.svg", "fonts/space-grotesk-latin-700-normal.woff2", "fonts/azeret-mono-latin-400-normal.woff2"]; // saved when the worker installs, so the app also opens offline
 const PY_CORE = ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"];
 
 self.addEventListener("install", (e) => {
