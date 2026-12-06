@@ -1,0 +1,43 @@
+{
+  "schema_version": 1, "diagram_type": "architecture",
+  "meta": { "title": "Weather Brief: how it works", "output": "weather-brief.html", "quality_profile": "showcase", "locale": "en", "feedback_links": false,
+    "repository": { "url": "https://github.com/knarf24/weather-brief", "provider": "github", "link_mode": "web", "revision": "0b537ecb363fe8bd4597b797e362a7d3e624c4c6" } },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "user", "type": "external", "label": "Visitor", "sublabel": "types a city or shares location" },
+    { "id": "page", "type": "frontend", "label": "Web page", "sublabel": "main.js + radar.js",
+      "explanation": "City search, the 24-hour Radar Clock dial and sharing. It loads brief.py into Pyodide and calls places_json and brief_json; recent cities are kept in localStorage.",
+      "sources": [ { "path": "web/main.js", "line": 1, "end_line": 46 }, { "path": "web/radar.js", "line": 1, "end_line": 1 } ] },
+    { "id": "brief", "type": "backend", "label": "brief.py", "sublabel": "same Python in both places",
+      "explanation": "Finds the place, fetches the hourly forecast and air-quality forecast, works out the AQI from US EPA breakpoints and writes the brief. All network access goes through one get_json(url) passed in by the caller: pyfetch in the browser, urllib on GitHub Actions.",
+      "sources": [ { "path": "brief.py", "line": 1, "end_line": 26 }, { "path": "brief.py", "line": 460, "end_line": 484, "label": "browser entry points" } ] },
+    { "id": "meteo", "type": "external", "label": "Open-Meteo", "sublabel": "geocode, forecast, air",
+      "sources": [ { "path": "brief.py", "line": 24, "end_line": 26 } ] },
+    { "id": "cache", "type": "database", "label": "On-device cache", "sublabel": "sw.js + pyfast.js",
+      "sources": [ { "path": "web/sw.js", "line": 1, "end_line": 10 }, { "path": "web/pyfast.js", "line": 1, "end_line": 6 } ] },
+    { "id": "job", "type": "backend", "label": "Morning brief job", "sublabel": "send_brief.py, hourly check",
+      "explanation": "Runs every hour on GitHub Actions and sends only at SEND_HOURS in the city's own time zone (default 6, 12 and 17), as a short 3-line message unless BRIEF_STYLE=full.",
+      "sources": [ { "path": ".github/workflows/morning-brief.yml", "line": 1, "end_line": 47 }, { "path": "send_brief.py", "line": 82, "end_line": 105 } ] },
+    { "id": "phone", "type": "external", "label": "ntfy / Telegram / WhatsApp", "sublabel": "whichever keys are set",
+      "sources": [ { "path": "send_brief.py", "line": 107, "end_line": 125 } ] },
+    { "id": "site", "type": "cloud", "label": "GitHub Pages", "sublabel": "built by Actions",
+      "sources": [ { "path": "build_site.sh", "line": 1, "end_line": 10 }, { "path": ".github/workflows/pages.yml", "line": 1, "end_line": 20 } ] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Visitor's browser", "wraps": ["page", "cache"] },
+    { "kind": "region", "label": "GitHub Actions", "wraps": ["job"] }
+  ],
+  "connections": [
+    { "id": "use", "from": "user", "to": "page", "label": "city", "variant": "emphasis" },
+    { "id": "serve", "from": "site", "to": "page", "label": "serves page + brief.py" },
+    { "id": "ask", "from": "page", "to": "brief", "label": "brief_json (Pyodide)", "variant": "emphasis" },
+    { "id": "keep", "from": "page", "to": "cache", "label": "registers" },
+    { "id": "get", "from": "brief", "to": "meteo", "label": "get_json(url)", "variant": "emphasis" },
+    { "id": "run", "from": "job", "to": "brief", "label": "brief_for_city" },
+    { "id": "send", "from": "job", "to": "phone", "label": "3-line message", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "One brain, two places", "items": ["The page and the morning job run the same brief.py", "No server and no API key; Open-Meteo is free"] },
+    { "dot": "emerald", "title": "Kept honest", "items": ["Tests use saved Open-Meteo answers, so they need no internet"] }
+  ]
+}
