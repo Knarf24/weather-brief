@@ -258,3 +258,47 @@ def test_get_retries_network_errors(monkeypatch):
     monkeypatch.setattr(send_brief.urllib.request, "urlopen", flaky)
     monkeypatch.setattr(send_brief.time, "sleep", lambda s: None)
     assert send_brief._get("https://example.org") == b"{}" and len(attempts) == 3
+
+
+# ---- the steps inside make_brief ----
+
+def test_day_window_morning_and_evening():
+    w = load("forecast_rainy.json")
+    day = w["daily"]["time"][0]
+    now, today, now_hour, day_idx, idx_today, ahead = brief._day_window(w, f"{day}T03:00")
+    assert (today, now_hour, day_idx) == (day, 3, 0)
+    assert [brief._hour(w["hourly"]["time"][i]) for i in ahead] == list(range(brief.DAY_START, brief.DAY_END + 1))
+    *_, ahead = brief._day_window(w, f"{day}T19:30")
+    assert [brief._hour(w["hourly"]["time"][i]) for i in ahead] == list(range(19, 24))
+
+
+def test_rain_umbrella_and_dry():
+    h = {"precipitation_probability": [10, 60, 70, 5], "precipitation": [0, 0.8, 0.6, 0]}
+    times = [f"2026-11-26T{x:02d}:00" for x in (8, 9, 10, 11)]
+    r = brief._rain(h, times, [0, 1, 2, 3])
+    assert r["umbrella"] and r["peak_p"] == 70 and r["wet_hours"] == [9, 10]
+    assert r["rain_line"].startswith("Take an umbrella.")
+    dry = brief._rain({"precipitation_probability": [0, 10], "precipitation": [0, 0]}, times[:2], [0, 1])
+    assert not dry["umbrella"] and dry["rain_line"] == "No umbrella needed. It should stay dry (rain chance at most 10%)."
+
+
+def test_extras_sun_wind_heat():
+    d = {"uv_index_max": [9], "wind_gusts_10m_max": [45]}
+    extras, uv = brief._extras(d, 0, 33)
+    assert uv == 9 and len(extras) == 3
+    assert extras[0].startswith("Very strong sun") and extras[1].startswith("Windy") and extras[2].startswith("Hot day")
+    assert brief._extras({}, 0, 20) == ([], None)
+
+
+def test_air_without_readings():
+    worst, level, main_pol, line, advice = brief._air({}, ["2026-11-26T08:00"], [0])
+    assert worst is None and main_pol is None and advice == ""
+    assert line == "⚪ Air quality: no reading for this place."
+
+
+def test_best_line_avoids_rain():
+    times = [f"2026-11-26T{x:02d}:00" for x in range(8, 12)]
+    h = {"precipitation_probability": [80, 80, 0, 0], "temperature_2m": [20, 20, 20, 20]}
+    assert brief._best_line(h, times, [0, 1, 2, 3], {}) == f"Best time to be outside: {brief._fmt_range((10, 11))}."
+    wet = {"precipitation_probability": [90, 90, 90, 90], "temperature_2m": [20] * 4}
+    assert brief._best_line(wet, times, [0, 1, 2, 3], {}).startswith("No really good time")
