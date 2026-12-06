@@ -16,6 +16,17 @@ Forecasts come from [Open-Meteo](https://open-meteo.com) (free, no API key).
 
 ![Preview](preview-desktop.png)
 
+## How it fits together
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/architecture-dark.svg">
+  <img src="docs/architecture/architecture-light.svg" alt="Weather Brief architecture: the visitor types a city on the web page served by GitHub Pages. The page runs brief.py in Pyodide, which fetches geocoding, forecast and air-quality data from Open-Meteo through one get_json function. Separately, an hourly GitHub Actions job runs send_brief.py, which uses the same brief.py and sends a 3-line message to ntfy, Telegram or WhatsApp at the chosen hours." width="640">
+</picture>
+
+The web page and the morning job run the same `brief.py`, so the phone message and the site always agree.
+Every box is linked to the code it describes in the [interactive version](https://frank-ncube-portfolio.vercel.app/architecture/weather-brief.html).
+The diagram was made with [Archify](https://github.com/tt-a1i/archify) from `docs/architecture/architecture.archify.json`, checked against commit `0b537ec`.
+
 ## Built from three GeeksforGeeks projects
 
 | GeeksforGeeks project | What it became here |
