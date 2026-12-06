@@ -236,12 +236,8 @@ def _val(arr, i):
     return arr[i] if arr and i < len(arr) else None
 
 
-def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = None) -> dict:
-    """Turn Open-Meteo answers into the morning brief.
-
-    `now` is the local time at the place ("2026-11-26T07:15"); by default the forecast's current time.
-    The brief covers the rest of today (from the current hour), or the whole day if it's early.
-    """
+def _day_window(weather: dict, now: str | None):
+    """Works out today, the current hour and which forecast hours the brief covers."""
     h = weather["hourly"]
     d = weather["daily"]
     times: list[str] = h["time"]
@@ -256,8 +252,11 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
     end = 23 if now_hour >= 17 else DAY_END     # an evening brief covers the night ahead
     # the part of the day still ahead, during waking hours
     ahead = [i for i in idx_today if start <= _hour(times[i]) <= end] or idx_today[-3:]
+    return now, today, now_hour, day_idx, idx_today, ahead
 
-    # --- rain
+
+def _rain(h: dict, times: list[str], ahead: list[int]) -> dict:
+    """Rain over the hours ahead: the peak chance, total mm, wet hours and the umbrella line."""
     probs = [(i, h["precipitation_probability"][i] or 0) for i in ahead]
     peak_i, peak_p = max(probs, key=lambda x: x[1]) if probs else (None, 0)
     rain_mm = sum((h["precipitation"][i] or 0) for i in ahead)
@@ -274,12 +273,12 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
                      f"({peak_p}%), so a light raincoat is enough.")
     else:
         rain_line = f"No umbrella needed. It should stay dry (rain chance at most {peak_p}%)."
+    return {"peak_p": peak_p, "rain_mm": rain_mm, "wet_hours": wet_hours, "maybe_hours": maybe_hours,
+            "umbrella": umbrella, "rain_line": rain_line}
 
-    # --- temperature and sky
-    temps = [h["temperature_2m"][i] for i in ahead if h["temperature_2m"][i] is not None]
-    t_min = d["temperature_2m_min"][day_idx]
-    t_max = d["temperature_2m_max"][day_idx]
-    sky, icon = describe(d["weather_code"][day_idx])
+
+def _now_line(weather: dict, now: str) -> str | None:
+    """'Now 18°C and cloudy.' when the forecast's current reading is for this hour."""
     cur = weather.get("current") or {}
     now_line = None
     if cur.get("temperature_2m") is not None and (cur.get("time") or "")[:13] == now[:13]:
@@ -288,9 +287,11 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
         if cur.get("apparent_temperature") is not None and abs(cur["apparent_temperature"] - cur["temperature_2m"]) >= 2:
             now_line += f" (feels like {cur['apparent_temperature']:.0f}°C)"
         now_line += "."
-    temp_line = f"{sky}, {t_min:.0f}°C to {t_max:.0f}°C."
-    wear_line = clothing(t_min if temps else t_min, t_max, umbrella)
+    return now_line
 
+
+def _extras(d: dict, day_idx: int, t_max: float):
+    """Warnings for strong sun, wind and heat. Returns (extras, uv)."""
     extras = []
     uv = d.get("uv_index_max", [None])[day_idx] if d.get("uv_index_max") else None
     if uv is not None and uv >= 8:
@@ -304,8 +305,11 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
         extras.append(f"Windy, gusts up to {gust:.0f} km/h.")
     if t_max >= 32:
         extras.append("Hot day: drink plenty of water.")
+    return extras, uv
 
-    # --- air quality, worked out from the pollutants
+
+def _hourly_aqi(air: dict | None) -> dict[str, dict]:
+    """The AQI for each hour, worked out from the pollutants."""
     hourly_aqi: dict[str, dict] = {}
     if air and air.get("hourly"):
         ah = air["hourly"]
@@ -313,6 +317,11 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
             readings = {k: _val(ah.get(k), i) for k in BREAKPOINTS}
             idx, main = aqi(readings)
             hourly_aqi[t] = {"aqi": idx, "main": main, "api_aqi": _val(ah.get("us_aqi"), i), **readings}
+    return hourly_aqi
+
+
+def _air(hourly_aqi: dict, times: list[str], ahead: list[int]):
+    """The worst air ahead. Returns (worst, level, main_pol, air_line, air_advice)."""
     air_ahead = [(times[i], hourly_aqi.get(times[i], {}).get("aqi")) for i in ahead]
     air_ahead = [(t, a) for t, a in air_ahead if a is not None]
     if air_ahead:
@@ -326,8 +335,11 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
         worst, level, main_pol = None, aqi_level(None), None
         air_line = "⚪ Air quality: no reading for this place."
         air_advice = ""
+    return worst, level, main_pol, air_line, air_advice
 
-    # --- best time to be outside: dry, cleanest air, not the hottest hours on a hot day
+
+def _best_line(h: dict, times: list[str], ahead: list[int], hourly_aqi: dict) -> str | None:
+    """Best time to be outside: dry, cleanest air, not the hottest hours on a hot day."""
     scored = []
     for i in ahead:
         t = times[i]
@@ -352,8 +364,11 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
                 best_line = f"Best time to be outside: {_fmt_range(r)}."
         else:
             best_line = "No really good time to be outside today; keep outdoor plans short."
+    return best_line
 
-    # --- tomorrow in one line
+
+def _tomorrow_line(d: dict, day_idx: int, hourly_aqi: dict) -> str | None:
+    """Tomorrow in one line."""
     tomorrow_line = None
     if len(d["time"]) > day_idx + 1:
         j = day_idx + 1
@@ -364,8 +379,11 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
         tom_air = [v["aqi"] for t, v in hourly_aqi.items() if t.startswith(d["time"][j]) and v["aqi"] is not None]
         if tom_air:
             tomorrow_line = tomorrow_line[:-1] + f", air {aqi_level(max(tom_air))['name'].lower()}."
+    return tomorrow_line
 
-    # --- hour by hour (for the page's chart)
+
+def _hour_rows(h: dict, times: list[str], idx_today: list[int], hourly_aqi: dict, now_hour: int) -> list[dict]:
+    """Hour by hour, for the page's chart."""
     hours = []
     for i in idx_today:
         t = times[i]
@@ -375,16 +393,13 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
             "mm": h["precipitation"][i], "icon": describe(h["weather_code"][i])[1], "aqi": a.get("aqi"),
             "past": _hour(t) < now_hour,
         })
+    return hours
 
-    date_label = datetime.strptime(today, "%Y-%m-%d").strftime("%A %d %B").replace(" 0", " ")
-    headline = ("☔ Umbrella day" if umbrella else "🌂 No umbrella needed")
-    rows = [("🕖", now_line), (icon, temp_line), ("☔" if umbrella else "🌂", rain_line), ("👕", wear_line),
-            *(("⚠️", e) for e in extras), ("", air_line), ("💡", air_advice), ("🚶", best_line), ("📅", tomorrow_line)]
-    text = f"☀️ Morning brief for {place_label(place)}\n{date_label}\n\n" + "\n".join(
-        f"{ic} {line}".strip() for ic, line in rows if line)
-    text += "\n\nData: Open-Meteo.com"
 
-    # --- the short version for a phone message: three lines
+def _short_text(place: dict, today: str, now_hour: int, h: dict, ahead: list[int], temps: list,
+                sky: str, icon: str, t_min: float, t_max: float, rain: dict, worst, level: dict) -> str:
+    """The short version for a phone message: three lines."""
+    umbrella, wet_hours, maybe_hours = rain["umbrella"], rain["wet_hours"], rain["maybe_hours"]
     day_short = datetime.strptime(today, "%Y-%m-%d").strftime("%a %d %b").replace(" 0", " ")
     if umbrella:
         windows = _ranges(wet_hours) or _ranges(maybe_hours)
@@ -403,7 +418,48 @@ def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = N
         first = f"{p_icon} {name}, {part}: {t_part}, {p_sky.lower()}"
     else:
         first = f"{icon} {name}, {day_short}: {t_min:.0f}–{t_max:.0f}°C, {sky.lower()}"
-    short_text = f"{first}\n{rain_short}\n{air_short}"
+    return f"{first}\n{rain_short}\n{air_short}"
+
+
+def make_brief(place: dict, weather: dict, air: dict | None, now: str | None = None) -> dict:
+    """Turn Open-Meteo answers into the morning brief.
+
+    `now` is the local time at the place ("2026-11-26T07:15"); by default the forecast's current time.
+    The brief covers the rest of today (from the current hour), or the whole day if it's early.
+    """
+    h = weather["hourly"]
+    d = weather["daily"]
+    times: list[str] = h["time"]
+    now, today, now_hour, day_idx, idx_today, ahead = _day_window(weather, now)
+
+    rain = _rain(h, times, ahead)
+    umbrella, rain_line, peak_p, rain_mm = rain["umbrella"], rain["rain_line"], rain["peak_p"], rain["rain_mm"]
+
+    # --- temperature and sky
+    temps = [h["temperature_2m"][i] for i in ahead if h["temperature_2m"][i] is not None]
+    t_min = d["temperature_2m_min"][day_idx]
+    t_max = d["temperature_2m_max"][day_idx]
+    sky, icon = describe(d["weather_code"][day_idx])
+    now_line = _now_line(weather, now)
+    temp_line = f"{sky}, {t_min:.0f}°C to {t_max:.0f}°C."
+    wear_line = clothing(t_min if temps else t_min, t_max, umbrella)
+    extras, uv = _extras(d, day_idx, t_max)
+
+    hourly_aqi = _hourly_aqi(air)
+    worst, level, main_pol, air_line, air_advice = _air(hourly_aqi, times, ahead)
+    best_line = _best_line(h, times, ahead, hourly_aqi)
+    tomorrow_line = _tomorrow_line(d, day_idx, hourly_aqi)
+    hours = _hour_rows(h, times, idx_today, hourly_aqi, now_hour)
+
+    date_label = datetime.strptime(today, "%Y-%m-%d").strftime("%A %d %B").replace(" 0", " ")
+    headline = ("☔ Umbrella day" if umbrella else "🌂 No umbrella needed")
+    rows = [("🕖", now_line), (icon, temp_line), ("☔" if umbrella else "🌂", rain_line), ("👕", wear_line),
+            *(("⚠️", e) for e in extras), ("", air_line), ("💡", air_advice), ("🚶", best_line), ("📅", tomorrow_line)]
+    text = f"☀️ Morning brief for {place_label(place)}\n{date_label}\n\n" + "\n".join(
+        f"{ic} {line}".strip() for ic, line in rows if line)
+    text += "\n\nData: Open-Meteo.com"
+
+    short_text = _short_text(place, today, now_hour, h, ahead, temps, sky, icon, t_min, t_max, rain, worst, level)
 
     return {
         "place": place_label(place), "date": today, "date_label": date_label, "now": now,
