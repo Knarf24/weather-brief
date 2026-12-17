@@ -27,13 +27,9 @@ The web page and the morning job run the same `brief.py`, so the phone message a
 Every box is linked to the code it describes in the [interactive version](https://frank-ncube-portfolio.vercel.app/architecture/weather-brief.html).
 The diagram was made with [Archify](https://github.com/tt-a1i/archify) from `docs/architecture/architecture.archify.json`, checked against commit `0b537ec`.
 
-## Built from three GeeksforGeeks projects
+## Tools used
 
-| GeeksforGeeks project | What it became here |
-|---|---|
-| [Scraping Weather Data for an Umbrella Reminder](https://www.geeksforgeeks.org/python/scraping-weather-data-using-python-to-get-umbrella-reminder-on-email/) | Hourly rain chance from Open-Meteo, umbrella decision and rain window |
-| [Predicting Air Quality Index](https://www.geeksforgeeks.org/python/predicting-air-quality-index-using-python/) | AQI computed from PM2.5, PM10, ozone and NO₂ forecasts with the US EPA breakpoint formula |
-| [Automate WhatsApp Messages](https://www.geeksforgeeks.org/python/automate-whatsapp-messages-with-python-using-pywhatkit-module/) | A daily scheduled message to WhatsApp (CallMeBot) or Telegram, no computer left on |
+Python (running in the browser with Pyodide), Open-Meteo for weather and air-quality data, JavaScript, GitHub Actions for the morning message, and Telegram or WhatsApp (CallMeBot) for delivery.
 
 ## Get the brief every morning
 

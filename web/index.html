@@ -103,13 +103,14 @@
     <ol>
       <li><b>Find the place:</b> Python looks up your city with Open-Meteo's free geocoder.</li>
       <li><b>Weather:</b> it fetches today's hourly forecast (rain chance, temperature, wind, UV) and decides whether you need an
-        umbrella and when the rain is most likely (GeeksforGeeks <i>Scraping Weather Data for an Umbrella Reminder</i>).</li>
+        umbrella and when the rain is most likely.</li>
       <li><b>Air quality:</b> it fetches forecast pollutant levels and works out the Air Quality Index itself with the
-        EPA breakpoint formula, naming the main pollutant and what to do (GeeksforGeeks <i>Predicting Air Quality Index</i>).</li>
+        EPA breakpoint formula, naming the main pollutant and what to do.</li>
       <li><b>Best time outside:</b> it scores every hour by rain chance, air quality and heat and picks the best stretch.</li>
       <li><b>Morning message:</b> a GitHub Actions job runs the same Python every morning and sends the brief to Telegram or
-        WhatsApp (GeeksforGeeks <i>Automate WhatsApp Messages</i>).</li>
+        WhatsApp.</li>
     </ol>
+    <p><b>Tools used:</b> Python (running in the browser with Pyodide), Open-Meteo for weather and air-quality data, JavaScript, GitHub Actions for the morning message, and Telegram or WhatsApp (CallMeBot) for delivery.</p>
     <p class="small">🔒 <b>Privacy:</b> no account and nothing saved except your recent cities, in this browser only.
       Your city (or location, if you tap 📍) is sent to Open-Meteo to get the forecast.</p>
     <p class="small">Weather and air data: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), air quality from
